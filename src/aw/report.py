@@ -76,18 +76,14 @@ def _alerts_table(df: pd.DataFrame, scores: pd.Series, z: pd.DataFrame, top_n: i
     return "\n".join(lines)
 
 
-def build_report(
-    data_path: Path,
-    out_path: Path,
-    assets_dir: Path,
-    primary_k: int = PRIMARY_K,
-) -> dict:
-    """Execute the pipeline and write the report + assets. Returns a small summary
-    dict (useful for tests)."""
-    df = load_data(data_path)
+def compute(df: pd.DataFrame, primary_k: int = PRIMARY_K) -> dict:
+    """Score both detectors and evaluate them — the shared core behind every
+    output format (markdown, HTML, the Streamlit view).
+
+    Returns everything the renderers need so they never recompute or diverge.
+    """
     labels = df[LABEL_COL].to_numpy().astype(int)
 
-    # --- Score with both detectors ------------------------------------------
     base_scores = baseline.score(df)
     if_scores = iforest.score(df)
 
@@ -96,45 +92,71 @@ def build_report(
     results = [base_res, if_res]
     winner = pick_winner(results, primary_k=primary_k)
     loser = if_res if winner is base_res else base_res
-
-    # --- Assets (real plots) -------------------------------------------------
-    # Pick the series with the most injected anomalies for the showcase plot, and
-    # use the winning detector's scores for the flagged-point overlay.
-    counts = df[df[LABEL_COL]].groupby(SERIES_COL).size()
-    showcase_series = counts.idxmax()
     winner_scores = base_scores if winner is base_res else if_scores
+
+    # Showcase the series with the most injected anomalies in the time-series plot.
+    showcase_series = df[df[LABEL_COL]].groupby(SERIES_COL).size().idxmax()
+    n_anom = int(labels.sum())
+
+    return {
+        "df": df,
+        "results": results,
+        "winner": winner,
+        "loser": loser,
+        "winner_scores": winner_scores,
+        "showcase_series": showcase_series,
+        "z": per_column_z(df),
+        "cmp_df": comparison_frame(results),
+        "n_anom": n_anom,
+        "base_rate": 100 * n_anom / len(df),
+        "primary_k": primary_k,
+    }
+
+
+def render_assets(comp: dict, assets_dir: Path) -> tuple[Path, Path]:
+    """Render the two real PNG plots into ``assets_dir`` and return their paths."""
     anomalies_png = assets_dir / "screen-anomalies.png"
     metrics_png = assets_dir / "screen-metrics.png"
-    plot_series_with_anomalies(df, winner_scores, showcase_series, anomalies_png)
-    plot_precision_at_k_table(results, metrics_png)
+    plot_series_with_anomalies(
+        comp["df"], comp["winner_scores"], comp["showcase_series"], anomalies_png
+    )
+    plot_precision_at_k_table(comp["results"], metrics_png)
+    return anomalies_png, metrics_png
 
-    # --- Markdown report -----------------------------------------------------
-    z = per_column_z(df)
-    cmp_df = comparison_frame(results)
-    n_anom = int(labels.sum())
-    base_rate = 100 * n_anom / len(df)
+
+def build_report(
+    data_path: Path,
+    out_path: Path,
+    assets_dir: Path,
+    primary_k: int = PRIMARY_K,
+) -> dict:
+    """Execute the pipeline and write the markdown report + assets. Returns a small
+    summary dict (useful for tests)."""
+    df = load_data(data_path)
+    comp = compute(df, primary_k=primary_k)
+    anomalies_png, metrics_png = render_assets(comp, assets_dir)
 
     md = _render_markdown(
         df=df,
-        results=results,
-        winner=winner,
-        loser=loser,
+        results=comp["results"],
+        winner=comp["winner"],
+        loser=comp["loser"],
         primary_k=primary_k,
-        cmp_df=cmp_df,
-        n_anom=n_anom,
-        base_rate=base_rate,
+        cmp_df=comp["cmp_df"],
+        n_anom=comp["n_anom"],
+        base_rate=comp["base_rate"],
         anomalies_png=anomalies_png,
         metrics_png=metrics_png,
-        alerts_md=_alerts_table(df, winner_scores, z, top_n=primary_k),
-        showcase_series=showcase_series,
+        alerts_md=_alerts_table(df, comp["winner_scores"], comp["z"], top_n=primary_k),
+        showcase_series=comp["showcase_series"],
     )
     out_path.write_text(md)
 
     return {
-        "winner": winner.name,
-        "results": {r.name: r for r in results},
+        "winner": comp["winner"].name,
+        "results": {r.name: r for r in comp["results"]},
         "report_path": str(out_path),
-        "n_anomalies": n_anom,
+        "n_anomalies": comp["n_anom"],
     }
 
 

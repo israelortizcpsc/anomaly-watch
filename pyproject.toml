@@ -27,6 +27,7 @@ dev = ["pytest>=7.4", "ruff>=0.4"]
 [project.scripts]
 aw-simulate = "data.simulate:main"
 aw-report = "aw.report:main"
+aw-pages = "aw.pages:main"
 
 [tool.setuptools]
 # `aw` lives under src/ (src layout); `data` is a top-level package for the simulator.

@@ -36,3 +36,4 @@ jobs:
         run: |
           python -m data.simulate --out data/orders.csv
           python -m aw.report --data data/orders.csv --out report.md --assets assets
+          python -m aw.pages --data data/orders.csv --docs docs

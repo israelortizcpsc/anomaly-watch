@@ -2,7 +2,7 @@
 
 Unsupervised detection of anomalous order and return patterns in retail time series — with an **honest precision/recall and precision@k** writeup, because planners can only chase the top few alerts.
 
-🔗 **Report:** [report.md](report.md)
+🔗 **Live report:** https://israelortizcpsc.github.io/anomaly-watch/ · also as markdown: [report.md](report.md)
 
 ![Time series with flagged anomalies](assets/screen-anomalies.png)
 
@@ -21,6 +21,7 @@ Injected labels let me report real numbers instead of eyeballing. Sometimes the 
 make setup
 make data      # simulate labeled data (seeded)
 make report    # writes report.md with real metrics
+make pages     # export the static HTML report to docs/ (GitHub Pages)
 make app       # optional Streamlit view
 ```
 

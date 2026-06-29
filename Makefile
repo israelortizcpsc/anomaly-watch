@@ -32,6 +32,10 @@ $(DATA): data/simulate.py
 report: data ## Run both detectors, evaluate, and write report.md + assets
 	$(PY) -m aw.report --data $(DATA) --out report.md --assets assets
 
+.PHONY: pages
+pages: data ## Export the static HTML report to docs/ for GitHub Pages
+	$(PY) -m aw.pages --data $(DATA) --docs docs
+
 .PHONY: app
 app: ## Launch the optional Streamlit view
 	$(VENV)/bin/streamlit run app/streamlit_app.py
@@ -55,4 +59,5 @@ all: setup data report test lint ## Full pipeline from scratch
 .PHONY: clean
 clean: ## Remove generated artifacts (keeps the venv)
 	rm -f $(DATA) report.md assets/screen-anomalies.png assets/screen-metrics.png
+	rm -rf docs/assets docs/index.html docs/.nojekyll
 	rm -rf .pytest_cache .ruff_cache **/__pycache__

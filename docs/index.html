@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order-Pattern Anomaly Watch — Results Report</title>
+<style>
+  :root { --fg:#1b2733; --muted:#5b6b7b; --bg:#ffffff; --card:#f6f8fa;
+          --accent:#2c6fbb; --line:#e1e6eb; --good:#d8f0d8; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+          color:var(--fg); background:var(--bg); }
+  .wrap { max-width:960px; margin:0 auto; padding:2.5rem 1.25rem 4rem; }
+  header h1 { margin:0 0 .25rem; font-size:2rem; }
+  .sub { color:var(--muted); margin:0 0 2rem; }
+  h2 { margin-top:2.5rem; border-bottom:1px solid var(--line); padding-bottom:.35rem; }
+  .verdict { background:var(--card); border-left:4px solid var(--accent); border-radius:6px;
+              padding:1rem 1.25rem; margin:1rem 0; }
+  figure { margin:1.5rem 0; }
+  img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:8px; }
+  figcaption { color:var(--muted); font-size:.9rem; margin-top:.5rem; }
+  table { border-collapse:collapse; width:100%; font-size:.92rem; margin:1rem 0; }
+  th,td { border:1px solid var(--line); padding:.45rem .6rem; text-align:left; }
+  thead th { background:#2c3e50; color:#fff; }
+  table.metrics tbody tr:nth-child(even) { background:var(--card); }
+  table.alerts td.num { text-align:right; font-variant-numeric:tabular-nums; }
+  table.alerts td.ctr { text-align:center; }
+  ul { padding-left:1.2rem; }
+  code { background:var(--card); padding:.1rem .35rem; border-radius:4px; font-size:.9em; }
+  footer { margin-top:3rem; color:var(--muted); font-size:.9rem; border-top:1px solid var(--line);
+            padding-top:1rem; }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>📦 Order-Pattern Anomaly Watch</h1>
+  <p class="sub">Unsupervised anomaly detection on retail order/return time series,
+  measured against injected labels. Generated 2026-06-29 from seeded synthetic data
+  (4,380 points across 6 series) —
+  <a href="https://github.com/israelortizcpsc/anomaly-watch">source on GitHub</a>.</p>
+</header>
+
+<h2>TL;DR — the honest winner</h2>
+<div class="verdict"><strong>It's a tie at P@20 (1.00).</strong> With the simpler, fully-explainable model matching the forest, the <strong>robust-z baseline</strong> is the honest pick — fewer moving parts, every alert defensible.</div>
+<p>Why precision@k and not raw recall? A planner can only chase the top few alerts each
+cycle. <strong>P@20 answers the only question that matters operationally: of the 20
+alerts I'll actually look at, how many are real?</strong> Recall rewards burying a true
+positive at rank 900; nobody scrolls that far. Alert fatigue is the enemy.</p>
+
+<h2>Dataset</h2>
+<ul>
+  <li><strong>77</strong> injected anomalies out of <strong>4,380</strong>
+      points (<strong>1.76%</strong> base rate — deliberately rare).</li>
+  <li>Injection mix: 39× demand_spike, 26× return_surge, 12× data_entry.</li>
+  <li>Two years of daily <code>orders</code> and <code>returns</code> per series; weekly
+      seasonality, slow trend, ~8% multiplicative noise. Fully reproducible from seed 42.</li>
+</ul>
+
+<h2>Metrics (measured vs. labels)</h2>
+<ul><li><strong>robust-z baseline</strong> — avg precision 0.983; best-F1 0.954 (precision 0.97, recall 0.94); P@10=1.00 · P@20=1.00 · P@50=1.00 · P@100=0.75</li><li><strong>IsolationForest</strong> — avg precision 0.842; best-F1 0.767 (precision 0.81, recall 0.73); P@10=1.00 · P@20=1.00 · P@50=0.86 · P@100=0.64</li></ul>
+<table class="dataframe metrics">
+  <thead>
+    <tr style="text-align: right;">
+      <th>detector</th>
+      <th>avg_precision</th>
+      <th>best_f1</th>
+      <th>precision@bestF1</th>
+      <th>recall@bestF1</th>
+      <th>P@10</th>
+      <th>P@20</th>
+      <th>P@50</th>
+      <th>P@100</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>robust-z baseline</td>
+      <td>0.983</td>
+      <td>0.954</td>
+      <td>0.973</td>
+      <td>0.935</td>
+      <td>1.0</td>
+      <td>1.0</td>
+      <td>1.00</td>
+      <td>0.75</td>
+    </tr>
+    <tr>
+      <td>IsolationForest</td>
+      <td>0.842</td>
+      <td>0.767</td>
+      <td>0.812</td>
+      <td>0.727</td>
+      <td>1.0</td>
+      <td>1.0</td>
+      <td>0.86</td>
+      <td>0.64</td>
+    </tr>
+  </tbody>
+</table>
+<figure>
+  <img src="assets/screen-metrics.png" alt="Precision@k comparison table">
+  <figcaption>Precision@k comparison — green marks the best detector in each column.</figcaption>
+</figure>
+
+<h2>Flagged points, with a "why" — top 20 alerts (robust-z baseline)</h2>
+<p>Showcase series below: <strong>retail:home</strong>
+(most injected anomalies). Circles = the detector's top flagged points; red × = ground truth.</p>
+<figure>
+  <img src="assets/screen-anomalies.png" alt="Time series with flagged anomalies">
+</figure>
+<table class='alerts'><thead><tr><th>rank</th><th>series</th><th>date</th><th>orders</th><th>returns</th><th>true?</th><th>type</th><th>why flagged</th></tr></thead><tbody><tr><td class='num'>1</td><td>wholesale:home</td><td>2024-11-04</td><td class='num'>2206</td><td class='num'>25</td><td class='ctr'>✅</td><td>data_entry</td><td>orders spike ~61.5σ above local normal</td></tr><tr><td class='num'>2</td><td>retail:apparel</td><td>2023-11-15</td><td class='num'>2434</td><td class='num'>8</td><td class='ctr'>✅</td><td>data_entry</td><td>orders spike ~59.0σ above local normal</td></tr><tr><td class='num'>3</td><td>retail:home</td><td>2023-08-16</td><td class='num'>1738</td><td class='num'>5</td><td class='ctr'>✅</td><td>data_entry</td><td>orders spike ~42.8σ above local normal</td></tr><tr><td class='num'>4</td><td>web:apparel</td><td>2023-04-09</td><td class='num'>2056</td><td class='num'>21</td><td class='ctr'>✅</td><td>data_entry</td><td>orders spike ~32.7σ above local normal</td></tr><tr><td class='num'>5</td><td>retail:home</td><td>2023-10-12</td><td class='num'>194</td><td class='num'>66</td><td class='ctr'>✅</td><td>return_surge</td><td>returns surge ~22.5σ (return-rate blowout)</td></tr><tr><td class='num'>6</td><td>retail:home</td><td>2023-10-13</td><td class='num'>205</td><td class='num'>64</td><td class='ctr'>✅</td><td>return_surge</td><td>returns surge ~21.9σ (return-rate blowout)</td></tr><tr><td class='num'>7</td><td>wholesale:electronics</td><td>2024-06-09</td><td class='num'>167</td><td class='num'>109</td><td class='ctr'>✅</td><td>return_surge</td><td>returns surge ~20.0σ (return-rate blowout)</td></tr><tr><td class='num'>8</td><td>wholesale:electronics</td><td>2024-06-10</td><td class='num'>242</td><td class='num'>100</td><td class='ctr'>✅</td><td>return_surge</td><td>returns surge ~18.3σ (return-rate blowout)</td></tr><tr><td class='num'>9</td><td>web:electronics</td><td>2023-05-19</td><td class='num'>1511</td><td class='num'>32</td><td class='ctr'>✅</td><td>demand_spike</td><td>orders spike ~18.2σ above local normal</td></tr><tr><td class='num'>10</td><td>retail:home</td><td>2023-08-04</td><td class='num'>630</td><td class='num'>13</td><td class='ctr'>✅</td><td>demand_spike</td><td>orders spike ~17.8σ above local normal</td></tr><tr><td class='num'>11</td><td>web:electronics</td><td>2024-01-05</td><td class='num'>1359</td><td class='num'>32</td><td class='ctr'>✅</td><td>demand_spike</td><td>orders spike ~17.5σ above local normal</td></tr><tr><td class='num'>12</td><td>wholesale:electronics</td><td>2023-02-12</td><td class='num'>163</td><td class='num'>88</td><td class='ctr'>✅</td><td>return_surge</td><td>returns surge ~17.4σ (return-rate blowout)</td></tr><tr><td class='num'>13</td><td>wholesale:home</td><td>2024-02-02</td><td class='num'>-265</td><td class='num'>20</td><td class='ctr'>✅</td><td>data_entry</td><td>orders are <strong>negative</strong> (impossible — likely a data-entry error)</td></tr><tr><td class='num'>14</td><td>retail:home</td><td>2023-08-03</td><td class='num'>583</td><td class='num'>9</td><td class='ctr'>✅</td><td>demand_spike</td><td>orders spike ~15.5σ above local normal</td></tr><tr><td class='num'>15</td><td>web:electronics</td><td>2023-04-04</td><td class='num'>446</td><td class='num'>132</td><td class='ctr'>✅</td><td>return_surge</td><td>returns surge ~15.1σ (return-rate blowout)</td></tr><tr><td class='num'>16</td><td>web:apparel</td><td>2023-11-22</td><td class='num'>1185</td><td class='num'>10</td><td class='ctr'>✅</td><td>demand_spike</td><td>orders spike ~14.5σ above local normal</td></tr><tr><td class='num'>17</td><td>wholesale:home</td><td>2023-10-10</td><td class='num'>255</td><td class='num'>90</td><td class='ctr'>✅</td><td>return_surge</td><td>returns surge ~14.4σ (return-rate blowout)</td></tr><tr><td class='num'>18</td><td>wholesale:home</td><td>2023-10-02</td><td class='num'>517</td><td class='num'>29</td><td class='ctr'>✅</td><td>demand_spike</td><td>orders spike ~14.0σ above local normal</td></tr><tr><td class='num'>19</td><td>wholesale:electronics</td><td>2024-03-29</td><td class='num'>940</td><td class='num'>19</td><td class='ctr'>✅</td><td>demand_spike</td><td>orders spike ~13.9σ above local normal</td></tr><tr><td class='num'>20</td><td>web:apparel</td><td>2024-11-25</td><td class='num'>-297</td><td class='num'>22</td><td class='ctr'>✅</td><td>data_entry</td><td>orders are <strong>negative</strong> (impossible — likely a data-entry error)</td></tr></tbody></table>
+
+<h2>Defend-it notes</h2>
+<ul>
+  <li><strong>Why labeled injected anomalies?</strong> They turn "looks about right" into
+      measured precision/recall. Without labels you can't tell a good detector from a confident one.</li>
+  <li><strong>When does the z-score beat IsolationForest?</strong> When anomalies are sharp,
+      local, univariate deviations (spikes, fat-fingers). The forest earns its keep when the
+      signal is multivariate — e.g. a return-rate blowout with flat orders.</li>
+  <li><strong>Why P@20 over recall?</strong> Operations are top-k bounded. Precision at the
+      triage budget is the metric that maps to a planner's actual day.</li>
+  <li><strong>Toward "self-healing".</strong> Route alerts by <code>anomaly_type</code>, add
+      suppression rules for recurring events (promotions), and auto-close data-entry errors
+      that fail a plausibility check (e.g. negative counts).</li>
+</ul>
+
+<footer>Synthetic data, reproducible. Portfolio project; not affiliated with any company.</footer>
+</div>
+</body>
+</html>
