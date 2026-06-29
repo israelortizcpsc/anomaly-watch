@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "anomaly-watch"
+version = "0.1.0"
+description = "Unsupervised detection of anomalous order/return patterns in retail time series, measured against injected labels."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Israel Ortiz" }]
+# Targets 3.11 in CI (see .github/workflows/ci.yml); kept >=3.9 so the code runs
+# on the stock macOS interpreter used to develop it. No 3.10+ syntax is used.
+requires-python = ">=3.9"
+dependencies = [
+    "numpy>=1.24",
+    "pandas>=2.0",
+    "scikit-learn>=1.3",
+    "matplotlib>=3.7",
+    "tabulate>=0.9",  # df.to_markdown() in the report
+]
+
+[project.optional-dependencies]
+app = ["streamlit>=1.30", "plotly>=5.18"]
+dev = ["pytest>=7.4", "ruff>=0.4"]
+
+[project.scripts]
+aw-simulate = "data.simulate:main"
+aw-report = "aw.report:main"
+
+[tool.setuptools]
+# `aw` lives under src/ (src layout); `data` is a top-level package for the simulator.
+package-dir = { "aw" = "src/aw" }
+packages = ["aw", "data"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "data", "tests", "app"]
+
+[tool.ruff.lint]
+# pyflakes, pycodestyle, isort, bugbear, comprehensions, pyupgrade
+select = ["E", "F", "I", "B", "C4", "UP"]
+ignore = ["E501"]  # line length handled by formatter; long report strings are fine
